@@ -1,5 +1,5 @@
 # Copyright (C) 2022 Xilinx, Inc
-# Copyright (C) 2022 - 2026 Advanced Micro Devices, Inc.
+# Copyright (C) 2022-2026 Advanced Micro Devices, Inc.
 # SPDX-License-Identifier: BSD-3-Clause
 
 import json
@@ -20,13 +20,13 @@ class Xsa:
     XSA zip archive reader class
     """
 
-    def __init__(self, path) -> None:
+    def __init__(self, path, *, extract_dir=None) -> None:
         if not os.path.exists(path):
             raise RuntimeError(f"{path} does not exist")
         """ path to the XSA file"""
         self.__archive = path
         """ path to directory for extracted files """
-        self.__extracted = tempfile.mkdtemp()
+        self.__extracted = tempfile.mkdtemp() if extract_dir is None else os.path.abspath(extract_dir)
         with zipfile.ZipFile(self.__archive, "r") as xsa:
             """the set of members of the zip archive"""
             self.__members = set(xsa.namelist())
@@ -141,7 +141,9 @@ class Xsa:
         os_paths = []
         with zipfile.ZipFile(self.__archive, "r") as xsa:
             for member in members:
-                os_path = os.path.join(self.__extracted, member)
+                os_path = os.path.abspath(os.path.join(self.__extracted, member))
+                if os.path.commonpath((self.__extracted, os_path)) != self.__extracted:
+                    raise ValueError(f"Invalid XSA member path: {member}")
                 if not os.path.exists(os_path):
                     xsa.extract(member, self.__extracted)
                 os_paths.append(os_path)
@@ -153,11 +155,11 @@ class Xsa:
 
 class XsaParser(Xsa):
     """
-    XSA parsing
+    XSA parsing. If provided, the caller manages the extraction directory.
     """
 
-    def __init__(self, path: str) -> None:
-        super().__init__(path)
+    def __init__(self, path: str, *, extract_dir=None) -> None:
+        super().__init__(path, extract_dir=extract_dir)
 
     @property
     def bitstreamPaths(self) -> tuple:
